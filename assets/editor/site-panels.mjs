@@ -7,6 +7,7 @@ import { spec } from '/assets/site-model-v2.mjs';
 import { GOOGLE_FONTS } from '/assets/fonts.mjs';
 import { colorField, createColorPicker } from './color-picker.mjs';
 import { cascade } from './inspector.mjs';
+import { extractSnapshot, buildWebsiteDraft } from './wix-import.mjs';
 
 const TOP_KEYS = ['site', 'design', 'breakpoints', 'assets', 'header', 'footer', 'menu', 'pages', 'nodes'];
 const BUILT_IN = [
@@ -249,10 +250,10 @@ export function createTemplates(ctx) {
       + '<h3>Built-in</h3><div class="template-list">' + BUILT_IN.map((item, i) => card(item.name, item.description, '<button class="btn btn-primary" data-builtin="' + i + '">Use</button>')).join('') + '</div>'
       + '<h3>Saved templates</h3><div class="template-list">' + (saved.length ? saved.map(item => card(item.name, item.description || (item.document?.version === 2 ? 'New editor format' : 'Classic format'), '<button class="btn btn-primary" data-apply="' + esc(item.id) + '">Apply</button><button class="btn" data-delete-template="' + esc(item.id) + '">Delete</button>')).join('') : '<p class="empty">No saved templates yet.</p>') + '</div>'
       + '<form class="save-template"><h3>Save the current site as a template</h3><input name="name" maxlength="120" placeholder="Template name" required><input name="description" maxlength="500" placeholder="Description (optional)"><button class="btn">Save template</button></form>'
-      + '<h3>Import and export</h3><div class="pair"><button class="btn" data-export>Export draft (JSON)</button><button class="btn" data-import>Import draft…</button></div>';
+      + '<h3>Import and export</h3><div class="pair"><button class="btn" data-export>Export draft (JSON)</button><button class="btn" data-import>Import draft…</button><button class="btn" data-website-import>Import website HTML…</button></div>';
     ctx.dialog('Templates', html);
     const modal = document.querySelector('.modal');
-    if (!ctx.editable()) modal.querySelectorAll('[data-builtin],[data-apply],[data-delete-template],.save-template button,[data-import]').forEach(button => { button.disabled = true; });
+    if (!ctx.editable()) modal.querySelectorAll('[data-builtin],[data-apply],[data-delete-template],.save-template button,[data-import],[data-website-import]').forEach(button => { button.disabled = true; });
     modal.addEventListener('click', async event => {
       const t = event.target;
       if (t.closest('[data-export]')) {
@@ -261,11 +262,15 @@ export function createTemplates(ctx) {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         return;
       }
+      if (t.closest('[data-website-import]')) return openWebsiteImport();
       if (t.closest('[data-import]')) {
         const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json,.json';
+        input.hidden = true; modal.append(input);
+        input.addEventListener('cancel', () => input.remove(), {once:true});
         input.onchange = async () => {
-          try { apply(asV2(JSON.parse(await input.files[0].text())), 'Import draft'); }
+          try { if(input.files[0]) apply(asV2(JSON.parse(await input.files[0].text())), 'Import draft'); }
           catch (error) { ctx.toast('That file is not a valid Nimble site: ' + error.message); }
+          finally { input.remove(); }
         };
         input.click();
         return;
@@ -296,6 +301,37 @@ export function createTemplates(ctx) {
         ctx.toast('Template saved.'); open();
       } catch (error) { ctx.toast(error.message); }
     });
+  }
+  function openWebsiteImport() {
+    if (!ctx.editable()) return;
+    ctx.dialog('Import website HTML', '<p>Select rendered HTML snapshots, home page first. Wix projects may need the saved preview frame instead of the editor shell. Nimble converts the source into editable sections; it does not copy Wix styles, forms, animations, or unpublished content from a link.</p>'
+      + '<form data-website-form><p><label>HTML pages <input name="snapshots" type="file" accept=".html,.htm,text/html" multiple required></label></p>'
+      + '<p><label>Source site URL (optional, for links and relative images) <input name="base" type="url" placeholder="https://example.com/"></label></p>'
+      + '<p><label><input name="skipEnglish" type="checkbox"> Skip text explicitly marked as English</label></p>'
+      + '<button type="submit" class="btn">Review import</button></form>'
+      + '<p role="status" data-import-report></p><div class="pair"><button type="button" class="btn" data-return>Back to templates</button>'
+      + '<button type="button" class="btn btn-primary" data-import-apply disabled>Replace draft only</button></div>');
+    const dialog = document.querySelector('.modal'), form = dialog.querySelector('[data-website-form]');
+    const report = dialog.querySelector('[data-import-report]'), use = dialog.querySelector('[data-import-apply]');
+    let draft = null, run = 0;
+    form.addEventListener('input', () => { run++; draft = null; use.disabled = true; report.textContent = ''; });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const seq = ++run;
+      draft = null; use.disabled = true; report.textContent = 'Reading selected files…';
+      try {
+        const files = [...form.elements.snapshots.files];
+        if (!files.length || files.length>12 || files.some(f=>f.size>3_000_000)) throw Error('Select 1–12 HTML files of at most 3 MB each.');
+        const result = await Promise.all(files.map(async f=>extractSnapshot(await f.text(),{document,filename:f.name,base:form.elements.base.value,skipEnglish:form.elements.skipEnglish.checked})));
+        if (seq!==run) return;
+        draft = asV2(buildWebsiteDraft(ctx.state().doc,result));
+        const omitted = result.reduce((a,p)=>a+p.omitted.template+p.omitted.english+p.omitted.unavailableMedia,0);
+        report.textContent = 'Home: '+draft.pages[0].name+'. Pages: '+draft.pages.map(p=>p.name).join(', ')+'. '+draft.assets.length+' linked source images; '+omitted+' placeholders, excluded language labels or unresolved images skipped. Check the result before publishing.';
+        use.disabled = false;
+      } catch(error) { if(seq===run) report.textContent = error.message; }
+    });
+    dialog.querySelector('[data-return]').onclick = open;
+    use.onclick=()=>{ if(draft) apply(draft,'Import editable website draft'); };
   }
   function apply(next, label) {
     if (ctx.commit(replaceOps(ctx.state().doc, next), { label })) { ctx.closeDialog(); ctx.openPage('home'); ctx.toast(label + '. Undo brings back the previous draft.'); }

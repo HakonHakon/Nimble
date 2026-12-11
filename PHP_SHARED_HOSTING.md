@@ -55,3 +55,20 @@ For a new site, the normal workflow is:
 - Keep PHP, MySQL, and the host control panel updated.
 - Restrict access to backups because they contain account hashes and private contact messages.
 - Use HTTPS and verify that the public URL in `config.php` matches the actual domain.
+
+## Import an editable site from HTML snapshots
+
+In the editor, choose **Templates → Import website HTML…**. Select up to 12 saved,
+rendered HTML pages (home first), optionally give the source site's HTTPS URL,
+then choose **Review import**. For Wix previews saved with their outer editor
+shell, select the inner rendered page HTML from the saved files. A Wix URL or a
+dashboard shell by itself is not an export.
+
+The importer builds native Nimble sections, headings, text and uncropped image
+elements. It skips forms, scripts, embeds, obvious template filler and
+unresolvable images. The optional language filter uses explicit English language
+labels; inspect unmarked copy yourself. Images stay linked to their source
+URLs. Check that they resolve and use **Media** to upload independent copies
+before taking down the source site. Wix layout, dynamic widgets, styles and
+animations are not transferred. **Replace draft only** is undoable and does
+not publish.
