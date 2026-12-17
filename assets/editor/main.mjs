@@ -195,7 +195,7 @@ const breakpointManager = createBreakpointManager(ctx);
 
 function deviceWidth(bp) {
   if (app.previewWidth) return app.previewWidth;
-  const available = $('#canvasScroll').clientWidth - 48;
+  const available = canvasAvailableSize().width;
   const list = doc().breakpoints;
   if (bp === 'desktop') return Math.max((list[0]?.max ?? 0) + 1, Math.min(1440, Math.max(available, 1280)));
   const at = list.findIndex(item => item.id === bp), low = (list[at + 1]?.max ?? 319) + 1, high = list[at].max;
@@ -234,16 +234,25 @@ function widthDrag(event) {
     const width = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, startWidth + (moveEvent.clientX - startX) * 2 / scale)));
     app.previewWidth = width;
     const bp = breakpointForWidth(doc().breakpoints, width);
-    canvas.setViewport(width, width * scale, scroll.clientHeight - 40);
+    const available = canvasAvailableSize(scroll);
+    canvas.setViewport(width, width * scale, available.height);
     $('#widthLabel').textContent = width + 'px';
     if (bp !== app.bp) switchBreakpoint(bp, { keepWidth: true });
   };
   const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); release(); updateViewport(); };
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
 }
+function canvasAvailableSize(scroll = $('#canvasScroll')) {
+  const padding = getComputedStyle(scroll);
+  const number = value => Number.parseFloat(value) || 0;
+  return {
+    width: scroll.clientWidth - number(padding.paddingLeft) - number(padding.paddingRight),
+    height: scroll.clientHeight - number(padding.paddingTop) - number(padding.paddingBottom)
+  };
+}
 function updateViewport() {
-  const scroll = $('#canvasScroll'), width = deviceWidth(app.bp);
-  const scale = canvas.setViewport(width, scroll.clientWidth - 48, scroll.clientHeight - 40);
+  const scroll = $('#canvasScroll'), width = deviceWidth(app.bp), available = canvasAvailableSize(scroll);
+  const scale = canvas.setViewport(width, available.width, available.height);
   $('#widthLabel').textContent = width + 'px' + (scale < 1 ? ' · ' + Math.round(scale * 100) + '%' : '');
   const range = rangeOf(doc().breakpoints, app.bp);
   $('#widthLabel').title = (app.bp === 'desktop' ? 'Desktop' : doc().breakpoints.find(bp => bp.id === app.bp).name) + ': ' + range.min + (range.max === Infinity ? ' px and wider' : '–' + range.max + ' px') + '. Drag the handle beside the page to try other widths.';
