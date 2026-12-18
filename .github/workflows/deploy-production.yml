@@ -1,0 +1,43 @@
+# Deploys the PHP edition to parsen.no over FTPS.
+# Reuses the existing repository FTPS credentials from dev.parsen.no.
+# config.php and uploaded/runtime data are never uploaded or deleted.
+name: Deploy parsen.no
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint PHP
+        run: for f in php-backend/index.php php-backend/lib/*.php; do php -l "$f"; done
+
+      - name: Build release
+        run: bash scripts/build-php-release.sh "$GITHUB_WORKSPACE/release-out"
+
+      - name: Upload over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: parsen.no
+          protocol: ftps
+          port: 21
+          username: ${{ secrets.DEV_FTP_USERNAME }}
+          password: ${{ secrets.DEV_FTP_PASSWORD }}
+          local-dir: ./release-out/
+          server-dir: domains/parsen.no/public_html/nimble-app/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            config.php
+            storage/data/**
+            storage/uploads/**
+
