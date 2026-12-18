@@ -521,8 +521,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/messages' && method === 'GET') {
       requireAccess(req, 'messages');
       const before = Math.max(0, Number(url.searchParams.get('before') || Number.MAX_SAFE_INTEGER));
-      const messages = db.prepare('SELECT * FROM messages WHERE id<? ORDER BY id DESC LIMIT 100').all(before);
-      return send(res, 200, { messages, nextBefore: messages.length === 100 ? messages.at(-1).id : null });
+      const messages = db.prepare('SELECT * FROM messages WHERE id<? ORDER BY id DESC LIMIT 20').all(before);
+      return send(res, 200, { messages, nextBefore: messages.length === 20 ? messages.at(-1).id : null });
     }
     const fileMatch = pathname.match(/^\/api\/messages\/(\d+)\/files\/([a-f0-9-]{36}\.[a-z]{3,4})$/);
     if (fileMatch && method === 'GET') {

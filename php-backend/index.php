@@ -387,7 +387,7 @@ try {
         if ($method === 'POST' && !empty($match[2])) { if (!valid_password($body['password'] ?? null)) nimble_error('Use a password of 12–256 characters.'); db_transaction(function () use ($body, $id, $auth): void { db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_digest($body['password']), $id]); db()->prepare('DELETE FROM sessions WHERE user_id=?')->execute([$id]); audit((int)$auth['user']['id'], 'user_password_reset', ['userId' => $id]); }); json_response(200, ['ok' => true]); }
         nimble_error('Method not allowed.', 405);
     }
-    if ($path === '/api/messages' && $method === 'GET') { require_access('messages'); $before = max(0, (int)($_GET['before'] ?? PHP_INT_MAX)); $stmt = db()->prepare('SELECT * FROM messages WHERE id<? ORDER BY id DESC LIMIT 100'); $stmt->execute([$before]); $messages = $stmt->fetchAll(); json_response(200, ['messages' => $messages, 'nextBefore' => count($messages) === 100 ? (int)$messages[count($messages) - 1]['id'] : null]); }
+    if ($path === '/api/messages' && $method === 'GET') { require_access('messages'); $before = max(0, (int)($_GET['before'] ?? PHP_INT_MAX)); $stmt = db()->prepare('SELECT * FROM messages WHERE id<? ORDER BY id DESC LIMIT 20'); $stmt->execute([$before]); $messages = $stmt->fetchAll(); json_response(200, ['messages' => $messages, 'nextBefore' => count($messages) === 20 ? (int)$messages[count($messages) - 1]['id'] : null]); }
     if (preg_match('#^/api/messages/([0-9]+)/files/([a-f0-9]{32}\.[a-z]{3,4})$#', $path, $match) && $method === 'GET') {
         require_access('messages');
         $stmt = db()->prepare('SELECT fields_json FROM messages WHERE id=?'); $stmt->execute([(int)$match[1]]); $entry = null;

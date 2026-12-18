@@ -39,8 +39,10 @@ async function init() {
     const administrator = ['owner', 'admin'].includes(identity.role), editor = ['owner', 'admin', 'editor'].includes(identity.role);
     $('teamSection').hidden = !administrator;
     $('inboxSection').hidden = !editor;
-    if (administrator) await loadUsers();
-    if (editor) await loadMessages();
+    await Promise.all([
+      administrator ? loadUsers() : Promise.resolve(),
+      editor ? loadMessages() : Promise.resolve()
+    ]);
   } catch (error) { notice(error.message, true); }
 }
 $('createUser').addEventListener('submit', async event => {
