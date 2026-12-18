@@ -366,11 +366,10 @@ function onChange({ ids, reason }) {
 }
 
 async function bootstrap() {
-  status('Loading…');
+  status('Loading your layout…');
   try {
-    const identity = await api('/api/auth/me');
-    Object.assign(app, { user: identity.user, csrf: identity.csrf, role: identity.role });
     const result = await api('/api/site');
+    Object.assign(app, { user: result.user, csrf: result.csrf, role: result.role });
     const source = result.site;
     if (source.version !== 2) {
       app.converted = true;

@@ -401,7 +401,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/site' && method === 'GET') {
       const auth = requireAccess(req), row = siteRow();
       res.setHeader('ETag', '"' + row.revision + '"');
-      return send(res, 200, { site: JSON.parse(row.document_json), revision: row.revision, role: auth.role });
+      return send(res, 200, { site: JSON.parse(row.document_json), revision: row.revision, role: auth.role, user: auth.user, csrf: auth.session.csrf_token });
     }
     if (pathname === '/api/site' && method === 'PUT') {
       const auth = requireAccess(req, 'edit', true);
