@@ -36,8 +36,10 @@ function affected(ops) {
   return ids;
 }
 
-export function createStore(initial, { limit = 200, onChange = () => {} } = {}) {
-  let doc = normalizeSiteV2(initial);
+export function createStore(initial, { limit = 200, onChange = () => {}, normalized = false } = {}) {
+  // Initial documents from the authenticated site API have already passed the server's
+  // canonical validator. Avoid repeating the full tree walk on slower mobile devices.
+  let doc = normalized ? initial : normalizeSiteV2(initial);
   const undo = [], redo = [];
   // Edits that only change an element's own properties are validated per element, keeping every
   // other node object identical (the canvas caches CSS by node). Structural edits validate everything.

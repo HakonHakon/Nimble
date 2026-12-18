@@ -375,7 +375,8 @@ async function bootstrap() {
       app.converted = true;
       banner('This site was made with the classic builder. It is shown here in the new format; your first change saves it in that format, after which the classic builder can no longer open it. <a href="/builder.html">Back to the classic builder</a>', 'info');
     }
-    app.store = createStore(source.version === 2 ? source : migrateV1(normalizeSite(source)), { onChange });
+    const initial = source.version === 2 ? source : migrateV1(normalizeSite(source));
+    app.store = createStore(initial, { onChange, normalized: true });
     app.revision = result.revision; app.loaded = true;
     $('#userAvatar').textContent = app.user.name.split(/\s+/).map(word => word[0]).join('').slice(0, 2).toUpperCase();
     status(editable() ? 'All changes saved' : 'Read-only access');
