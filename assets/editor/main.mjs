@@ -2,7 +2,7 @@
 import { normalizeSite } from '/assets/site-model.mjs';
 import { migrateV1 } from '/assets/migrate-v1.mjs';
 import { escapeHtml as esc } from '/assets/render-v2.mjs';
-import { createStore } from './store.mjs';
+import { createStore } from './store.mjs?v=7f62e04';
 import { createCanvas } from './canvas.mjs';
 import { createLayers } from './layers.mjs';
 import { createInspector } from './inspector.mjs';
